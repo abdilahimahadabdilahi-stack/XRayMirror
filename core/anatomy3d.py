@@ -95,8 +95,9 @@ def _tube(points, radii, sides: int = 8, closed: bool = False) -> tuple[np.ndarr
             faces.append((a, c, b))
             faces.append((b, c, d))
     if not closed:
-        faces.append(tuple(range(sides - 1, -1, -1)))
-        faces.append(tuple((n - 1) * sides + k for k in range(sides)))
+        for k in range(1, sides - 1):
+            faces.append((0, k + 1, k))
+            faces.append(((n - 1) * sides, (n - 1) * sides + k, (n - 1) * sides + k + 1))
     return np.array(verts, np.float32), np.array(faces, np.int32)
 
 
@@ -113,10 +114,10 @@ def bone_mesh(p0, p1, radius: float, color, opacity: float = 0.9,
     d = b - a
     if np.linalg.norm(d) < 1e-5:
         d = np.array([0.0, 0.001, 0.0], np.float32)
-    ts = np.array([-0.06, 0.0, 0.12, 0.35, 0.65, 0.88, 1.0, 1.06], np.float32)
-    prof = np.array([0.55, 1.35, 1.0, 0.78, 0.82, 1.0, 1.35, 0.55], np.float32) * radius
+    ts = np.array([-0.05, 0.0, 0.18, 0.82, 1.0, 1.05], np.float32)
+    prof = np.array([0.55, 1.32, 0.85, 0.85, 1.32, 0.55], np.float32) * radius
     pts = a[None, :] + ts[:, None] * d[None, :]
-    return tube_mesh(pts, prof, color, opacity, sides, category, estimated)
+    return tube_mesh(pts, prof, color, opacity, min(sides, 5), category, estimated)
 
 
 class AnatomicalModels:
@@ -144,7 +145,7 @@ class AnatomicalModels:
                 x *= 1.02
             return x, y, z
 
-        cranium = _sphere(0.0, -0.36, -0.26, 0.94, 0.90, 1.02, 16, 22, deform)
+        cranium = _sphere(0.0, -0.36, -0.26, 0.94, 0.90, 1.02, 11, 16, deform)
         cranium.color = BONE
         cranium.opacity = 0.30
         cranium.category = "skull"
@@ -186,13 +187,13 @@ class AnatomicalModels:
                        0.018 * math.sin(x * 19 + z * 11)
                 return x + ux * fold, y + uy * fold, z + uz * fold
 
-            hemi = _sphere(side * 0.34, -0.42, -0.30, 0.40, 0.62, 0.72, 14, 20, gyri)
+            hemi = _sphere(side * 0.34, -0.42, -0.30, 0.40, 0.62, 0.72, 10, 14, gyri)
             hemi.color = BRAIN
             hemi.opacity = 0.42
             hemi.category = "brain"
             hemi.rim = 0.70
             meshes.append(hemi)
-        cereb = _sphere(0.0, 0.20, -0.65, 0.44, 0.22, 0.30, 10, 16)
+        cereb = _sphere(0.0, 0.20, -0.65, 0.44, 0.22, 0.30, 7, 11)
         cereb.color = BRAIN
         cereb.opacity = 0.50
         cereb.category = "brain"
@@ -205,12 +206,12 @@ class AnatomicalModels:
     def _build_eyes() -> list[Mesh]:
         meshes = []
         for side in (-1, 1):
-            globe = _sphere(side * 0.36, -0.39, 0.38, 0.20, 0.20, 0.20, 10, 14)
+            globe = _sphere(side * 0.36, -0.39, 0.38, 0.20, 0.20, 0.20, 7, 10)
             globe.color = EYE
             globe.opacity = 0.75
             globe.category = "eye"
             meshes.append(globe)
-            iris = _sphere(side * 0.36, -0.39, 0.57, 0.085, 0.085, 0.035, 7, 12)
+            iris = _sphere(side * 0.36, -0.39, 0.57, 0.085, 0.085, 0.035, 5, 8)
             iris.color = (0.55, 0.90, 1.00)
             iris.opacity = 0.85
             iris.category = "eye"
@@ -251,8 +252,8 @@ class AnatomicalModels:
         left = [(-0.68, -0.10, -0.22), (-0.66, 0.20, -0.20), (-0.62, 0.62, -0.10),
                 (-0.48, 0.88, 0.10), (-0.26, 1.03, 0.28), (0.0, 1.08, 0.36)]
         pts = [(-x, y, z) for x, y, z in reversed(left[:-1])] + left
-        radii = [0.07, 0.07, 0.075, 0.085, 0.09, 0.095, 0.095, 0.09, 0.085, 0.075, 0.07, 0.07]
-        v, f = _tube(pts, radii, 8)
+        radii = [0.07, 0.07, 0.075, 0.085, 0.09, 0.095, 0.095, 0.09, 0.085, 0.075, 0.07]
+        v, f = _tube(pts, radii, 6)
         return Mesh(v, f, BONE, 0.90, "jaw", False, 0.65)
 
     @staticmethod
@@ -267,7 +268,7 @@ class AnatomicalModels:
                 z = z_base - 0.14 * t * t
                 h = 0.075 * (1.0 - 0.25 * abs(t))
                 w = 0.030
-                m = _sphere(x, y, z, w, h, 0.032, 6, 8)
+                m = _sphere(x, y, z, w, h, 0.032, 4, 6)
                 off = len(verts_all)
                 verts_all.append(m.verts)
                 faces_all.append(m.faces + off)
@@ -283,8 +284,8 @@ class AnatomicalModels:
         p = verts - JAW_HINGE
         c, s = math.cos(angle), math.sin(angle)
         x = p[:, 0]
-        y = c * p[:, 1] - s * p[:, 2]
-        z = s * p[:, 1] + c * p[:, 2]
+        y = c * p[:, 1] + s * p[:, 2]
+        z = -s * p[:, 1] + c * p[:, 2]
         out = np.empty_like(p)
         out[:, 0] = x
         out[:, 1] = y
@@ -295,6 +296,28 @@ class AnatomicalModels:
         jaw = replace(self.jaw, verts=self.rotate_jaw(self.jaw.verts, jaw_open))
         lower = replace(self.lower_teeth, verts=self.rotate_jaw(self.lower_teeth.verts, jaw_open))
         return self.skull + self.facial_bones + self.brain + self.eyes + self.muscles + [jaw, self.upper_teeth, lower]
+
+
+def merge_meshes(meshes: list[Mesh]) -> list[Mesh]:
+    groups: dict[tuple, list[Mesh]] = {}
+    for m in meshes:
+        key = (m.category, m.estimated, m.color, round(m.opacity, 3), m.rim)
+        groups.setdefault(key, []).append(m)
+    merged = []
+    for ms in groups.values():
+        if len(ms) == 1:
+            merged.append(ms[0])
+            continue
+        verts, faces = [], []
+        off = 0
+        for m in ms:
+            verts.append(m.verts)
+            faces.append(m.faces + off)
+            off += len(m.verts)
+        a = ms[0]
+        merged.append(Mesh(np.vstack(verts), np.vstack(faces), a.color, a.opacity,
+                           a.category, a.estimated, a.rim))
+    return merged
 
 
 class HeadProjector:
@@ -346,7 +369,7 @@ class HeadProjector:
 
 LIGHT = np.array([0.25, -0.45, 0.86], dtype=np.float32)
 LIGHT /= np.linalg.norm(LIGHT)
-SHADE_LEVELS = np.linspace(0.35, 1.15, 7, dtype=np.float32)
+SHADE_LEVELS = np.linspace(0.35, 1.15, 5, dtype=np.float32)
 
 
 def render_meshes(
@@ -374,24 +397,26 @@ def render_meshes(
         rim = np.clip(1.0 - np.abs(n[:, 2]), 0.0, 1.0) * mesh.rim
         shade = 0.42 + 0.55 * diffuse + 0.35 * rim
         depth = (xy[f[:, 0], 0] * 0 + rot[f[:, 0], 2] + rot[f[:, 1], 2] + rot[f[:, 2], 2]) / 3.0
-        order = np.argsort(depth)
+        ntri = len(depth)
+        levels = np.clip(np.searchsorted(SHADE_LEVELS, shade), 0, len(SHADE_LEVELS) - 1).astype(np.int32)
+        order_d = np.argsort(depth)
+        band = np.empty(ntri, dtype=np.int32)
+        band[order_d] = np.arange(ntri, dtype=np.int32) // 192
+        order = np.lexsort((levels, band))
         tri_xy = np.round(xy[f]).astype(np.int32)
         opacity = mesh.opacity * (1.15 if solid else 0.92) * global_opacity
-
-        band = 48
-        for start in range(0, len(order), band):
-            idx = order[start:start + band]
-            buckets: dict[int, list[np.ndarray]] = {}
-            for t in idx:
-                level = int(np.clip(np.searchsorted(SHADE_LEVELS, shade[t]), 0, len(SHADE_LEVELS) - 1))
-                buckets.setdefault(level, []).append(tri_xy[t])
+        keys = band[order] * 16 + levels[order]
+        starts = np.concatenate(([0], np.flatnonzero(np.diff(keys)) + 1))
+        ends = np.concatenate((starts[1:], [ntri]))
+        for a, b in zip(starts, ends):
+            idx = order[a:b]
             depth_a = float(np.clip(0.65 + 0.35 * (float(depth[idx].mean()) / (projector.metric * 1.5) + 0.5), 0.45, 1.0))
             a_val = int(np.clip(opacity * depth_a * 255, 0, 255))
-            for level, polys in buckets.items():
-                s = float(SHADE_LEVELS[level])
-                col = tuple(int(np.clip(c * s, 0, 1) * 255) for c in mesh.color)
-                cv2.fillPoly(color_buf, polys, col, lineType=cv2.LINE_AA)
-                cv2.fillPoly(alpha_buf, polys, a_val, lineType=cv2.LINE_AA)
+            s = float(SHADE_LEVELS[levels[idx[0]]])
+            col = tuple(int(np.clip(c * s, 0, 1) * 255) for c in mesh.color)
+            polys = tri_xy[idx]
+            cv2.fillPoly(color_buf, polys, col, lineType=cv2.LINE_AA)
+            cv2.fillPoly(alpha_buf, polys, a_val, lineType=cv2.LINE_AA)
 
     return color_buf, alpha_buf
 
@@ -412,7 +437,7 @@ def hand_meshes(hands: list[HandState], settings: Settings) -> list[Mesh]:
         for dx, dy in ((-0.11, 0.02), (-0.05, 0.03), (0.0, 0.035), (0.05, 0.03), (0.11, 0.02),
                        (-0.08, 0.09), (0.0, 0.10), (0.08, 0.09)):
             c = wrist + lateral * dx + palm_dir * dy
-            m = _sphere(float(c[0]), float(c[1]), float(c[2]), 0.035, 0.035, 0.030, 6, 8)
+            m = _sphere(float(c[0]), float(c[1]), float(c[2]), 0.035, 0.035, 0.030, 4, 6)
             m.color, m.opacity, m.category = BONE, opacity, "hand"
             meshes.append(m)
         chains = ((0, 1, 2, 3, 4), (0, 5, 6, 7, 8), (0, 9, 10, 11, 12),
@@ -454,7 +479,7 @@ def body_meshes(pose: PoseState, settings: Settings) -> list[Mesh]:
 
     for idx in (0, 11, 12, 13, 14, 15, 16, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32):
         if idx < len(p) and vis[idx] > 0.35:
-            m = _sphere(float(p[idx, 0]), float(p[idx, 1]), float(p[idx, 2]), 0.042, 0.042, 0.042, 6, 8)
+            m = _sphere(float(p[idx, 0]), float(p[idx, 1]), float(p[idx, 2]), 0.042, 0.042, 0.042, 4, 6)
             m.color, m.opacity, m.category = (0.75, 0.95, 1.00), opacity, "body"
             meshes.append(m)
 
@@ -467,14 +492,14 @@ def body_meshes(pose: PoseState, settings: Settings) -> list[Mesh]:
                  for t in np.linspace(0, 1, 9)]
         meshes.append(tube_mesh(spine, np.linspace(0.035, 0.045, 9), ESTIMATED, estimated_op,
                                 6, "body", True))
-        for rib_i, t in enumerate(np.linspace(0.18, 0.82, 6)):
+        for t in np.linspace(0.20, 0.80, 5):
             center = mid_hip + (mid_sh - mid_hip) * t
             width = 0.5 * np.linalg.norm(sh_r - sh_l) * (0.75 + 0.25 * math.sin(t * math.pi))
             rib = [(float(center[0] + width * math.cos(a)), float(center[1] - 0.045 * math.sin(a)),
                     float(center[2] + 0.12 * math.sin(a)))
-                   for a in np.linspace(0, math.pi, 10)]
-            meshes.append(tube_mesh(rib, np.full(10, 0.016), ESTIMATED, estimated_op * 0.8,
-                                    5, "body", True))
+                   for a in np.linspace(0, math.pi, 7)]
+            meshes.append(tube_mesh(rib, np.full(7, 0.016), ESTIMATED, estimated_op * 0.8,
+                                    4, "body", True))
         pelvis = [hip_l, mid_hip + np.array([0, 0.06, 0.03], np.float32), hip_r]
         meshes.append(tube_mesh(pelvis, [0.04, 0.055, 0.04], ESTIMATED, estimated_op, 6, "body", True))
     return meshes
@@ -483,6 +508,7 @@ def body_meshes(pose: PoseState, settings: Settings) -> list[Mesh]:
 class LandmarkProjector:
     def __init__(self, w: int, h: int, settings: Settings):
         self.w, self.h = w, h
+        self.metric = 1.0
         scale = settings.overlay_size * (1.0 + 0.25 * settings.pos_z)
         self.sx, self.sy = scale * settings.width, scale * settings.height
         cx, cy = w * 0.5, h * 0.5

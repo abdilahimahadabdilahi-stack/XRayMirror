@@ -71,7 +71,7 @@ class Settings:
     @classmethod
     def from_dict(cls, data: dict) -> "Settings":
         s = cls()
-        if data.get("version") != SETTINGS_VERSION:
+        if data.get("version", SETTINGS_VERSION) != SETTINGS_VERSION:
             return s
         valid_keys = {f.name for f in fields(s)}
         for key, value in data.items():

@@ -36,7 +36,7 @@ class TestSettings(unittest.TestCase):
         self.assertFalse(hasattr(s, "unknown"))
 
     def test_v1_stale_config_migrates(self):
-        s = Settings.from_dict({"layers": {"skull": False, "hand_bones": False}})
+        s = Settings.from_dict({"version": 1, "layers": {"skull": False, "hand_bones": False}})
         self.assertTrue(s.layers["skull"])
         self.assertTrue(s.layers["jaw"])
         self.assertTrue(s.layers["teeth"])
@@ -96,8 +96,22 @@ class TestRenderer(unittest.TestCase):
         s.pos_y = -0.1
         s.pos_z = 0.3
         s.depth_effect = 0.9
-        out = self.renderer.render(self.frame, s, self.face, self.hands)
+        out = self.renderer.render(self.frame, s, self.face, self.hands, self.pose)
         self.assertGreater(out.max(), out.min())
+
+    def test_3d_jaw_and_head_projection(self):
+        models = AnatomicalModels()
+        self.assertGreater(len(models.skull), 0)
+        self.assertGreater(len(models.brain), 0)
+        self.assertGreater(len(models.jaw.faces), 0)
+        closed = models.jaw.verts
+        opened = models.rotate_jaw(closed, 1.0)
+        self.assertGreater(float(opened[:, 1].max()), float(closed[:, 1].max()))
+        proj = HeadProjector(self.face, 640, 480, self.settings)
+        xy, z = proj.project(models.jaw.verts)
+        self.assertEqual(xy.shape, (len(closed), 2))
+        self.assertEqual(z.shape, (len(closed),))
+        self.assertTrue(np.all(np.isfinite(xy)))
 
     def test_no_face_fallback(self):
         out = self.renderer.render(self.frame, self.settings, None, [])
@@ -122,7 +136,7 @@ class TestUI(unittest.TestCase):
         app = QApplication.instance() or QApplication([])
         win = MainWindow()
         self.assertEqual(len(win.sliders), 11)
-        self.assertEqual(len(win.layer_toggles), 6)
+        self.assertEqual(len(win.layer_toggles), 8)
         win._on_mode("solid")
         self.assertEqual(win.settings.mode, "solid")
         win._on_layer("skull", False)

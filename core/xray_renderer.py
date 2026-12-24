@@ -10,6 +10,7 @@ from core.anatomy3d import (
     LandmarkProjector,
     body_meshes,
     hand_meshes,
+    merge_meshes,
     render_meshes,
 )
 from core.face_tracking import FaceState
@@ -85,7 +86,7 @@ class XRayRenderer:
             meshes = self.models.head_meshes(jaw_open)
             allowed = {c for k, cats in HEAD_LAYER_CATEGORIES.items()
                        if settings.layers.get(k, False) for c in cats}
-            meshes = [m for m in meshes if m.category in allowed]
+            meshes = merge_meshes([m for m in meshes if m.category in allowed])
             projector = HeadProjector(face, sw, sh, settings)
             col, alpha = render_meshes(meshes, projector, (sw, sh), solid, settings.transparency)
             a = (alpha.astype(np.float32) * (1.0 / 255.0) * reveal)
@@ -100,13 +101,13 @@ class XRayRenderer:
 
         lm_proj = LandmarkProjector(sw, sh, settings)
         if settings.layers.get("hand_bones", False) and hands:
-            meshes = hand_meshes(hands, settings)
+            meshes = merge_meshes(hand_meshes(hands, settings))
             col, alpha = render_meshes(meshes, lm_proj, (sw, sh), solid, settings.transparency)
             a = alpha.astype(np.float32) * (1.0 / 255.0)
             accum += col.astype(np.float32)[..., ::-1] / 255.0 * a[..., None] * 0.95
 
         if settings.layers.get("full_body", False) and pose is not None:
-            meshes = body_meshes(pose, settings)
+            meshes = merge_meshes(body_meshes(pose, settings))
             col, alpha = render_meshes(meshes, lm_proj, (sw, sh), solid, settings.transparency)
             a = alpha.astype(np.float32) * (1.0 / 255.0)
             accum += col.astype(np.float32)[..., ::-1] / 255.0 * a[..., None] * 0.95
