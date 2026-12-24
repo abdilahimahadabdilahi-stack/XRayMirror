@@ -43,6 +43,8 @@ class FaceState:
     pitch: float
     roll: float
     scale: float
+    jaw_open: float = 0.0
+    pose_matrix: np.ndarray | None = None
 
 
 def _to_mp_image(rgb: np.ndarray) -> Image:
@@ -83,12 +85,14 @@ class FaceTracker:
         )
         self._landmarker = vision.FaceLandmarker.create_from_options(options)
         self._prev_landmarks: np.ndarray | None = None
+        self._prev_jaw: float = 0.0
 
     def detect(self, rgb: np.ndarray) -> FaceState | None:
         h, w = rgb.shape[:2]
         result = self._landmarker.detect(_to_mp_image(rgb))
         if not result.face_landmarks:
             self._prev_landmarks = None
+            self._prev_jaw = 0.0
             return None
 
         raw = np.array(
@@ -116,14 +120,29 @@ class FaceTracker:
         if affine is None:
             affine = np.array([[w, 0, 0], [0, h, 0]], dtype=np.float32)
 
+        pose_mat = None
         if result.facial_transformation_matrixes:
-            pitch, yaw, roll = _pose_from_matrix(result.facial_transformation_matrixes[0])
+            pose_mat = np.asarray(result.facial_transformation_matrixes[0], dtype=np.float32)
+            pitch, yaw, roll = _pose_from_matrix(pose_mat)
         else:
             eye_l, eye_r = raw[33], raw[263]
             nose = raw[1]
             yaw = float(np.clip((nose[0] - (eye_l[0] + eye_r[0]) / 2) * 180, -45, 45))
             pitch = 0.0
             roll = float(np.degrees(np.arctan2(eye_r[1] - eye_l[1], eye_r[0] - eye_l[0])))
+        yaw = float(np.clip(yaw, -50, 50))
+        pitch = float(np.clip(pitch, -40, 40))
+        roll = float(np.clip(roll, -35, 35))
+
+        face_h = max(0.05, float(raw[152, 1] - raw[10, 1]))
+        lip_gap = max(0.0, float(raw[14, 1] - raw[13, 1])) / face_h
+        chin_drop = float(raw[152, 1] - raw[1, 1]) / face_h
+        jaw_metric = max(
+            (lip_gap - 0.025) / 0.13,
+            (chin_drop - 0.50) / 0.18,
+        )
+        jaw_target = float(np.clip(jaw_metric, 0.0, 1.0))
+        self._prev_jaw = 0.35 * jaw_target + 0.65 * self._prev_jaw
 
         center = np.array([raw[1, 0] * w, raw[1, 1] * h], dtype=np.float32)
         eye_dist = float(np.linalg.norm(pts[4] - pts[5]))
@@ -137,10 +156,13 @@ class FaceTracker:
             pitch=pitch,
             roll=roll,
             scale=scale,
+            jaw_open=self._prev_jaw,
+            pose_matrix=pose_mat,
         )
 
     def reset(self) -> None:
         self._prev_landmarks = None
+        self._prev_jaw = 0.0
 
     def close(self) -> None:
         try:

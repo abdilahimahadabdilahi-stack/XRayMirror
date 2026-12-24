@@ -6,19 +6,23 @@ from pathlib import Path
 
 CONFIG_DIR = Path(__file__).resolve().parent
 USER_SETTINGS_FILE = CONFIG_DIR / "user_settings.json"
+SETTINGS_VERSION = 2
 
 
 @dataclass
 class Settings:
+    version: int = SETTINGS_VERSION
     mode: str = "xray"
     layers: dict[str, bool] = field(
         default_factory=lambda: {
             "skull": True,
             "brain": True,
-            "muscles": False,
+            "muscles": True,
             "eyes": True,
-            "head_outline": True,
+            "jaw": True,
+            "teeth": True,
             "hand_bones": True,
+            "full_body": False,
         }
     )
     brightness: float = 1.0
@@ -26,11 +30,11 @@ class Settings:
     overlay_size: float = 1.0
     width: float = 1.0
     height: float = 1.0
-    depth_effect: float = 0.55
+    depth_effect: float = 0.65
     pos_x: float = 0.0
     pos_y: float = 0.0
     pos_z: float = 0.0
-    edge_feather: float = 0.25
+    edge_feather: float = 0.20
     reveal_intensity: float = 0.7
     camera_index: int = 0
     mirror: bool = True
@@ -41,8 +45,10 @@ class Settings:
         "brain",
         "muscles",
         "eyes",
-        "head_outline",
+        "jaw",
+        "teeth",
         "hand_bones",
+        "full_body",
     )
 
     SLIDER_SPECS = {
@@ -65,6 +71,8 @@ class Settings:
     @classmethod
     def from_dict(cls, data: dict) -> "Settings":
         s = cls()
+        if data.get("version") != SETTINGS_VERSION:
+            return s
         valid_keys = {f.name for f in fields(s)}
         for key, value in data.items():
             if key == "layers" and isinstance(value, dict):

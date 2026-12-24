@@ -14,7 +14,9 @@ sys.path.insert(0, str(ROOT))
 from config.settings import Settings
 from core.camera import Camera
 from core.face_tracking import CANONICAL_ANCHORS, LANDMARK_IDS, FaceState, FaceTracker
+from core.anatomy3d import AnatomicalModels, HeadProjector
 from core.hand_tracking import HandState, HandTracker
+from core.pose_tracking import PoseState, PoseTracker
 from core.xray_renderer import XRayRenderer
 
 
@@ -33,16 +35,27 @@ class TestSettings(unittest.TestCase):
         self.assertAlmostEqual(s.brightness, 1.4)
         self.assertFalse(hasattr(s, "unknown"))
 
+    def test_v1_stale_config_migrates(self):
+        s = Settings.from_dict({"layers": {"skull": False, "hand_bones": False}})
+        self.assertTrue(s.layers["skull"])
+        self.assertTrue(s.layers["jaw"])
+        self.assertTrue(s.layers["teeth"])
+        self.assertTrue(s.layers["hand_bones"])
+        self.assertFalse(s.layers["full_body"])
+
 
 class TestTrackers(unittest.TestCase):
     def test_models_load_and_detect_blank_frame(self):
         blank = np.zeros((240, 320, 3), dtype=np.uint8)
         face = FaceTracker()
         hand = HandTracker()
+        pose = PoseTracker()
         self.assertIsNone(face.detect(blank))
         self.assertEqual(hand.detect(blank), [])
+        self.assertIsNone(pose.detect(blank))
         face.close()
         hand.close()
+        pose.close()
 
 
 class TestRenderer(unittest.TestCase):
@@ -59,6 +72,10 @@ class TestRenderer(unittest.TestCase):
         affine, _ = cv2.estimateAffine2D(target, target)
         cls.face = FaceState(lm, np.array([320.0, 240.0]), affine, 15.0, -5.0, 3.0, 1.0)
         cls.hands = [HandState(np.tile(np.array([0.5, 0.6, 0.0], np.float32), (21, 1)), "Right")]
+        cls.pose = PoseState(
+            np.tile(np.array([0.5, 0.5, 0.0], np.float32), (33, 1)),
+            np.ones(33, dtype=np.float32),
+        )
 
     def test_xray_and_solid_render(self):
         out = self.renderer.render(self.frame, self.settings, self.face, self.hands)

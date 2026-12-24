@@ -22,12 +22,14 @@ from ui.controls import LayerToggle, ModeSwitch, SliderRow
 from ui.worker import CaptureWorker
 
 LAYER_INFO = (
-    ("skull", "Skull", "Cranium, orbits, jaw & dentition"),
-    ("brain", "Brain", "Hemispheres, gyri & cerebellum"),
-    ("muscles", "Muscles", "Facial fiber groups"),
-    ("eyes", "Eyes", "Globes, lenses & optic paths"),
-    ("head_outline", "Head Outline", "Contour & tracking reticle"),
-    ("hand_bones", "Hand Bones", "Simulated carpal & phalangeal skeleton"),
+    ("skull", "Skull", "3D cranium, orbits, nose & cheekbones"),
+    ("jaw", "Jaw", "Hinged mandible driven by mouth opening"),
+    ("teeth", "Teeth", "Upper & lower dental arches"),
+    ("brain", "Brain", "3D hemispheres, gyri, cerebellum & stem"),
+    ("eyes", "Eyes", "Globes, irises & optic nerves"),
+    ("muscles", "Muscles", "Estimated facial fiber groups"),
+    ("hand_bones", "Hand Bones", "27-bone carpal & phalangeal skeleton"),
+    ("full_body", "Full Body", "Pose skeleton + estimated ribs, spine & pelvis"),
 )
 
 STYLESHEET = """
@@ -547,14 +549,19 @@ class MainWindow(QMainWindow):
             self.placeholder.show()
             self.meta_label.setText("FPS --  •  FACE --  •  HAND --")
 
-    def _on_frame(self, qimg, fps: float, face: bool, hands: int, yaw: float, pitch: float) -> None:
+    def _on_frame(self, qimg, fps: float, face: bool, hands: int, yaw: float, pitch: float,
+                  pose: bool = False, jaw: float = 0.0) -> None:
         self.placeholder.hide()
         self.preview.setPixmap(QPixmap.fromImage(
             qimg.scaled(self.preview.size(), Qt.KeepAspectRatio, Qt.FastTransformation)
         ))
-        self.meta_label.setText(
-            f"FPS {fps:.0f}  •  FACE {'LOCK' if face else 'SEARCH'}  •  HAND {hands}"
-        )
+        parts = [f"FPS {fps:.0f}", f"FACE {'LOCK' if face else 'SEARCH'}"]
+        if face:
+            parts.append(f"JAW {jaw * 100:.0f}%")
+        parts.append(f"HAND {hands}")
+        if self.settings.layers.get("full_body", False):
+            parts.append(f"POSE {'LOCK' if pose else 'SEARCH'}")
+        self.meta_label.setText("  •  ".join(parts))
 
     def _on_status(self, text: str) -> None:
         self.statusBar().showMessage(text)

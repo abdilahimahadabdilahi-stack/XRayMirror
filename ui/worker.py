@@ -13,7 +13,7 @@ from core.processor import FrameProcessor
 
 
 class CaptureWorker(QThread):
-    frame_ready = Signal(QImage, float, bool, int, float, float)
+    frame_ready = Signal(QImage, float, bool, int, float, float, bool, float)
     status_changed = Signal(str)
     error_occurred = Signal(str)
     camera_started = Signal()
@@ -77,7 +77,7 @@ class CaptureWorker(QThread):
             qimg = QImage(rgb.data, w, h, w * 3, QImage.Format_RGB888).copy()
             self.frame_ready.emit(
                 qimg, result.fps, result.face_detected, result.hands_detected,
-                result.yaw, result.pitch,
+                result.yaw, result.pitch, result.pose_detected, result.jaw_open,
             )
             frame_ms = (time.perf_counter() - t0) * 1000.0
             target_ms = 1000.0 / max(5, min(30, s.target_fps))
